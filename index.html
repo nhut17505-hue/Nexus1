@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NEXUS · Định vị IP &amp; GPS thời gian thực</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#04060f;--pn:rgba(12,20,46,.62);--ln:rgba(110,170,255,.22);--c:#22e6ff;--v:#a06bff;--g:#3dffa8;--r:#ff4d6d;--t:#d8e6ff;--m:#7f93b8}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(900px 500px at 85% -10%,#2a1370,transparent 60%),radial-gradient(800px 500px at -10% 105%,#06365c,transparent 55%),var(--bg);color:var(--t);font:13px/1.5 'JetBrains Mono',ui-monospace,monospace;min-height:100vh;padding:max(14px,env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom))}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(var(--ln) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,var(--ln) 1px,transparent 1px) 0 0/44px 44px;opacity:.3;-webkit-mask:radial-gradient(circle at 50% 35%,#000,transparent 72%);mask:radial-gradient(circle at 50% 35%,#000,transparent 72%)}
+header{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;max-width:1500px;margin:0 auto 14px}
+h1{font:800 clamp(20px,3vw,30px) Orbitron,sans-serif;letter-spacing:.14em;background:linear-gradient(90deg,var(--c),var(--v));-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 small{display:block;font:400 12px 'JetBrains Mono';letter-spacing:.04em;-webkit-text-fill-color:var(--m);color:var(--m)}
+.st{display:flex;gap:16px;flex-wrap:wrap;align-items:center;color:var(--m);font-size:12px}
+.st i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#445;margin-right:6px}
+.st .on i{background:var(--g);box-shadow:0 0 10px var(--g)}.st .bad i{background:var(--r);box-shadow:0 0 10px var(--r)}
+#clk{font:600 16px Orbitron;color:var(--c)}
+main{display:grid;gap:14px;max-width:1500px;margin:auto;grid-template-columns:minmax(280px,1fr) minmax(0,2fr) minmax(280px,1fr);grid-template-areas:"a m b"}
+@media(max-width:1000px){main{grid-template-columns:1fr;grid-template-areas:"m" "b" "a"}}
+section{background:var(--pn);border:1px solid var(--ln);border-radius:18px;padding:16px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 0 40px rgba(34,230,255,.05) inset,0 10px 40px rgba(0,0,0,.45);position:relative}
+h2{font:600 13px Orbitron;letter-spacing:.12em;color:var(--c);margin-bottom:12px}
+.row{display:flex;gap:8px;margin-bottom:12px}
+input{flex:1;min-width:0;background:rgba(2,8,24,.7);border:1px solid var(--ln);color:var(--t);border-radius:10px;padding:10px 12px;font:inherit}
+button{background:linear-gradient(135deg,var(--c),var(--v));color:#031020;border:0;border-radius:10px;padding:10px 14px;font:600 13px 'JetBrains Mono';cursor:pointer;transition:filter .2s,transform .1s}
+button:hover{filter:brightness(1.15)}button:active{transform:scale(.97)}
+button.g{background:rgba(34,230,255,.08);color:var(--c);border:1px solid var(--ln)}
+:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+dl div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid rgba(110,170,255,.12)}
+dt{color:var(--m);white-space:nowrap}dd{text-align:right;word-break:break-word}
+.note{margin-top:14px;padding:10px 12px;border-left:2px solid var(--v);background:rgba(160,107,255,.08);color:var(--m);font-size:12px;border-radius:0 8px 8px 0}
+#mp{grid-area:m;padding:0;overflow:hidden;display:flex;flex-direction:column}
+#map{flex:1;min-height:min(62vh,660px);background:#050914}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:12px}.bar #go{flex:1 1 220px;font-size:14px}
+.hud{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+.big b{font:800 clamp(38px,5vw,54px) Orbitron;color:var(--c);text-shadow:0 0 22px rgba(34,230,255,.55);line-height:1}.big span{color:var(--m);margin-left:6px}
+#ring{width:64px;height:64px;border:1px solid var(--ln);border-radius:50%;display:grid;place-items:center;flex:none;text-align:center;font-size:11px;color:var(--m)}
+#ar{width:0;height:0;border:7px solid transparent;border-bottom:20px solid var(--c);border-top:0;transition:transform .6s;filter:drop-shadow(0 0 6px var(--c))}
+.pin{display:block;position:relative;width:16px;height:16px;margin:4px;border-radius:50%;background:var(--c);box-shadow:0 0 14px var(--c)}
+.pin:after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--c);animation:pl 1.8s ease-out infinite}
+@keyframes pl{from{transform:scale(.6);opacity:1}to{transform:scale(2.6);opacity:0}}
+.leaflet-tooltip{background:#0b1430;color:var(--t);border:1px solid var(--ln);box-shadow:none}.leaflet-tooltip:before{display:none}
+.leaflet-container{font:inherit}.err{padding:24px;color:var(--r)}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,30px);background:#101a3a;border:1px solid var(--r);padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.3s;max-width:90vw;z-index:9999}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+footer{max-width:1500px;margin:14px auto 0;color:var(--m);font-size:11px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>NEXUS<small>Định vị IP và GPS thời gian thực</small></h1>
+  <div class="st"><span id="s-net"><i></i>Internet</span><span id="s-ip"><i></i>IP</span><span id="s-gps"><i></i>GPS</span><span id="clk">--:--:--</span></div>
+</header>
+<main>
+  <section style="grid-area:a">
+    <h2>Tra cứu IP</h2>
+    <div class="row"><input id="q" placeholder="IP hoặc tên miền (trống = IP của bạn)" aria-label="IP hoặc tên miền"><button onclick="lookup($('#q').value.trim())">Tra</button></div>
+    <dl id="ipd"></dl>
+    <h2 style="margin-top:20px">Số điện thoại</h2>
+    <div class="row"><input id="ph" placeholder="0901234567 hoặc +84…" inputmode="tel" aria-label="Số điện thoại"><button onclick="phone()">Kiểm tra</button></div>
+    <dl id="phd"></dl>
+    <p class="note">Số điện thoại chỉ cho biết quốc gia, nhà mạng và loại số, không chứa vị trí. Vị trí thời gian thực chỉ lấy được từ thiết bị đang mở trang này, sau khi bạn bấm cho phép GPS.</p>
+  </section>
+
+  <section id="mp">
+    <div id="map"></div>
+    <div class="bar">
+      <button id="go" onclick="toggleGPS()">Bắt đầu theo dõi GPS</button>
+      <button class="g" onclick="center()">Căn giữa</button>
+      <button class="g" onclick="gmaps()">Mở Google Maps</button>
+      <button class="g" onclick="gpx()">Tải GPX</button>
+    </div>
+  </section>
+
+  <section style="grid-area:b">
+    <h2>Tín hiệu GPS</h2>
+    <div class="hud"><div class="big"><b id="spd">0.0</b><span>km/h</span></div><div id="ring"><div><b id="ar"></b><div id="hd">—</div></div></div></div>
+    <dl id="gpd"></dl>
+    <h2 style="margin-top:20px">Thiết bị</h2>
+    <dl id="dvd"></dl>
+  </section>
+</main>
+<footer>Bản đồ © OpenStreetMap, © CARTO · IP tra qua ipwho.is / ipapi.co · Vị trí GPS chỉ xử lý trong trình duyệt của bạn, không gửi đi đâu.</footer>
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),T=(id,v)=>{const e=$('#'+id);if(e)e.textContent=v==null||v===''?'—':v};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),4500)};
+const led=(id,s)=>{$('#s-'+id).className=s};
+const hav=(a,b)=>{const R=6371e3,r=Math.PI/180,x=(b[0]-a[0])*r,y=(b[1]-a[1])*r,h=Math.sin(x/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const km=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(m<1e4?2:1)+' km';
+const F=(id,rows)=>{$('#'+id).innerHTML=rows.map(([k,i])=>`<div><dt>${k}</dt><dd id="${i}">—</dd></div>`).join('')};
+F('ipd',[['Địa chỉ IP','ip'],['Phiên bản','ipv'],['Quốc gia','co'],['Tỉnh / thành','ci'],['Nhà mạng','isp'],['ASN','asn'],['Múi giờ','tz'],['Toạ độ theo IP','ill']]);
+F('phd',[['Chuẩn quốc tế','p1'],['Quốc gia','p2'],['Nhà mạng','p3'],['Loại số','p4'],['Kiểm tra','p5']]);
+F('gpd',[['Vĩ độ','la'],['Kinh độ','lo'],['Sai số','ac'],['Độ cao','al'],['Quãng đường','ds'],['Số lần cập nhật','n'],['Cập nhật lúc','ts'],['Lệch so với IP','off']]);
+F('dvd',[['Thiết bị','d1'],['Hệ điều hành','d2'],['Trình duyệt','d3'],['Pin','d4'],['Mạng','d5'],['Màn hình','d6']]);
+setInterval(()=>T('clk',new Date().toLocaleTimeString('vi-VN',{hour12:false})),1000);
+
+/* ---------- Bản đồ ---------- */
+let map,trail,gM,gA,ipM,lk,watch=null,pts=[],dist=0,ipLL=null,gpsLL=null,follow=true;
+const pin=c=>L.divIcon({className:'',html:`<i class="pin" style="--c:${c}"></i>`,iconSize:[24,24],iconAnchor:[12,12]});
+function initMap(){
+  if(!window.L){$('#map').innerHTML='<p class="err">Không tải được bản đồ. Hãy kiểm tra kết nối Internet rồi tải lại trang.</p>';return}
+  map=L.map('map',{zoomControl:false,attributionControl:false}).setView([16,106],5);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd'}).addTo(map);
+  L.control.zoom({position:'bottomright'}).addTo(map);
+  trail=L.polyline([],{color:'#22e6ff',weight:3,opacity:.9}).addTo(map);
+  map.on('dragstart',()=>follow=false);
+}
+const center=()=>{const p=gpsLL||ipLL;if(!p||!map)return toast('Chưa có vị trí để căn giữa.');follow=true;map.flyTo(p,16,{duration:1.2})};
+const gmaps=()=>{const p=gpsLL||ipLL;p?window.open('https://www.google.com/maps?q='+p.join(','),'_blank','noopener'):toast('Chưa có vị trí để mở.')};
+
+/* ---------- Tra IP ---------- */
+async function jget(u){const r=await fetch(u);if(!r.ok)throw 0;return r.json()}
+async function resolve(q){
+  if(!q||/^[\d.]+$|:/.test(q))return q;
+  const d=await jget('https://dns.google/resolve?name='+encodeURIComponent(q)+'&type=A');
+  const a=(d.Answer||[]).find(x=>x.type===1);
+  if(!a)throw new Error('Không phân giải được tên miền này.');
+  return a.data;
+}
+async function lookup(q=''){
+  led('ip','');
+  try{
+    q=await resolve(q);let d;
+    try{d=await jget('https://ipwho.is/'+q);if(!d.success)throw 0}
+    catch{const r=await jget(`https://ipapi.co/${q?q+'/':''}json/`);if(r.error)throw 0;
+      d={ip:r.ip,type:r.version,country:r.country_name,city:r.city,region:r.region,latitude:r.latitude,longitude:r.longitude,connection:{isp:r.org,asn:r.asn},timezone:{id:r.timezone}}}
+    showIP(d);led('ip','on');
+  }catch(e){led('ip','bad');toast(e&&e.message||'Không tra được IP. Kiểm tra Internet hoặc địa chỉ vừa nhập.')}
+}
+function showIP(d){
+  const c=d.connection||{};
+  T('ip',d.ip);T('ipv',d.type);T('co',[d.flag&&d.flag.emoji,d.country].filter(Boolean).join(' '));
+  T('ci',[d.city,d.region].filter(Boolean).join(', '));T('isp',c.isp||c.org);
+  T('asn',c.asn&&'AS'+String(c.asn).replace(/^AS/,''));T('tz',d.timezone&&d.timezone.id);
+  ipLL=[+d.latitude,+d.longitude];T('ill',ipLL.map(x=>x.toFixed(4)).join(', ')+' (ước lượng)');
+  if(map){
+    if(ipM)ipM.remove();
+    ipM=L.marker(ipLL,{icon:pin('#a06bff')}).addTo(map).bindTooltip('Vị trí theo IP: '+d.ip);
+    gpsLL?map.fitBounds([ipLL,gpsLL],{padding:[70,70]}):map.flyTo(ipLL,9,{duration:1.6});
+  }
+  link();
+}
+function link(){
+  if(!map||!ipLL||!gpsLL)return;
+  if(lk)lk.remove();
+  lk=L.polyline([ipLL,gpsLL],{color:'#a06bff',weight:2,dashArray:'6 8'}).addTo(map);
+  T('off',km(hav(ipLL,gpsLL)));
+}
+
+/* ---------- GPS thời gian thực ---------- */
+function toggleGPS(){
+  if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null;led('gps','');$('#go').textContent='Bắt đầu theo dõi GPS';return}
+  if(!navigator.geolocation||!isSecureContext)return toast('GPS cần trình duyệt hỗ trợ và trang chạy qua https:// (hoặc mở file trực tiếp trên máy).');
+  $('#go').textContent='Đang chờ tín hiệu…';
+  watch=navigator.geolocation.watchPosition(onPos,e=>{
+    led('gps','bad');
+    toast(['','Bạn đã từ chối quyền vị trí. Hãy cho phép trong cài đặt trình duyệt rồi thử lại.','Chưa xác định được vị trí. Ra nơi thoáng hơn hoặc bật GPS.','Hết thời gian chờ GPS, đang thử lại…'][e.code]||'Lỗi GPS.');
+    if(e.code===1){watch=null;$('#go').textContent='Bắt đầu theo dõi GPS'}
+  },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+}
+function onPos(p){
+  const c=p.coords,ll=[c.latitude,c.longitude];
+  if(pts.length)dist+=hav(pts[pts.length-1],ll);
+  pts.push(ll);gpsLL=ll;led('gps','on');$('#go').textContent='Dừng theo dõi';
+  T('la',ll[0].toFixed(6));T('lo',ll[1].toFixed(6));T('ac','± '+Math.round(c.accuracy)+' m');
+  T('al',c.altitude!=null?Math.round(c.altitude)+' m':null);T('ds',km(dist));T('n',pts.length);
+  T('ts',new Date(p.timestamp).toLocaleTimeString('vi-VN'));T('spd',c.speed!=null?(c.speed*3.6).toFixed(1):'0.0');
+  if(c.heading!=null&&!isNaN(c.heading)){$('#ar').style.transform=`rotate(${c.heading}deg)`;T('hd',Math.round(c.heading)+'°')}
+  if(!map)return;
+  if(gM){gM.setLatLng(ll);gA.setLatLng(ll).setRadius(c.accuracy)}
+  else{
+    gM=L.marker(ll,{icon:pin('#22e6ff'),zIndexOffset:500}).addTo(map).bindTooltip('Bạn đang ở đây');
+    gA=L.circle(ll,{radius:c.accuracy,color:'#22e6ff',weight:1,fillOpacity:.1}).addTo(map);
+    map.flyTo(ll,17,{duration:1.8});
+  }
+  trail.setLatLngs(pts);
+  if(follow&&pts.length>1)map.panTo(ll);
+  link();
+}
+function gpx(){
+  if(!pts.length)return toast('Chưa có điểm GPS nào để xuất.');
+  const x=`<?xml version="1.0"?><gpx version="1.1" creator="NEXUS" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>NEXUS ${new Date().toISOString()}</name><trkseg>${pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"/>`).join('')}</trkseg></trk></gpx>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download='nexus-track.gpx';a.click();
+}
+
+/* ---------- Số điện thoại ---------- */
+const VN={'Viettel':'032 033 034 035 036 037 038 039 086 096 097 098','VinaPhone':'081 082 083 084 085 088 091 094','MobiFone':'070 076 077 078 079 089 090 093','Vietnamobile':'052 056 058 092','Gmobile':'059 099','iTel':'087','Wintel (Reddi)':'055'};
+const LAND={'024':'Hà Nội','028':'TP. Hồ Chí Minh','0236':'Đà Nẵng','0225':'Hải Phòng','0292':'Cần Thơ'};
+const CC={1:'Mỹ / Canada',7:'Nga / Kazakhstan',33:'Pháp',44:'Anh',49:'Đức',60:'Malaysia',61:'Úc',62:'Indonesia',63:'Philippines',65:'Singapore',66:'Thái Lan',81:'Nhật Bản',82:'Hàn Quốc',84:'Việt Nam',86:'Trung Quốc',91:'Ấn Độ',852:'Hồng Kông',855:'Campuchia',856:'Lào',886:'Đài Loan'};
+function phone(){
+  const raw=$('#ph').value.replace(/[\s().-]/g,'');
+  if(!/^\+?\d{6,15}$/.test(raw)){['p1','p2','p3','p4','p5'].forEach(i=>T(i));return toast('Nhập số gồm 6–15 chữ số, có thể bắt đầu bằng +, 00 hoặc 0.')}
+  const e=raw[0]==='+'?raw:raw.startsWith('00')?'+'+raw.slice(2):raw[0]==='0'?'+84'+raw.slice(1):'+'+raw;
+  const d=e.slice(1),cc=[3,2,1].map(l=>d.slice(0,l)).find(x=>CC[x]);
+  T('p1',e);T('p2',cc?`${CC[cc]} (+${cc})`:'Chưa nhận diện');
+  let car='—',typ='—',ok=null;
+  if(cc==='84'){
+    const nat='0'+d.slice(2),c=Object.keys(VN).find(k=>VN[k].includes(nat.slice(0,3)));
+    if(c){car=c;typ='Di động';ok=nat.length===10}
+    else if(nat[1]==='2'){const r=LAND[nat.slice(0,4)]||LAND[nat.slice(0,3)];car='Cố định'+(r?' · '+r:'');typ='Điện thoại bàn';ok=nat.length===11}
+    else{ok=false;typ='Đầu số không có trong danh bạ VN'}
+  }
+  T('p3',car);T('p4',typ);T('p5',ok==null?'Chưa đủ dữ liệu để kiểm tra':ok?'Hợp lệ':'Sai độ dài hoặc đầu số');
+}
+
+/* ---------- Thiết bị ---------- */
+async function device(){
+  const u=navigator.userAgent,m=/Android[^;]*; ([^)]+?)(?: Build|\))/.exec(u);
+  T('d1',m?m[1]:/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':'Máy tính');
+  T('d2',((/(Android|Windows NT|Mac OS X|CPU (?:iPhone )?OS) ([\d._]+)/.exec(u)||[]).slice(1).join(' ').replace(/_/g,'.').replace('CPU iPhone OS','iOS').replace('CPU OS','iPadOS'))||navigator.platform);
+  const b=/(Edg|OPR|Firefox|Chrome|Version)\/(\d+)/.exec(u);T('d3',b?({Edg:'Edge',OPR:'Opera',Version:'Safari'}[b[1]]||b[1])+' '+b[2]:null);
+  T('d6',`${screen.width}×${screen.height} @${devicePixelRatio}x`);
+  const n=navigator.connection,net=()=>{led('net',navigator.onLine?'on':'bad');T('d5',(navigator.onLine?'Trực tuyến':'Ngoại tuyến')+(n?` · ${n.effectiveType||''} ${n.downlink||''} Mb/s`:''))};
+  net();addEventListener('online',net);addEventListener('offline',net);if(n)n.addEventListener('change',net);
+  try{const bt=await navigator.getBattery(),f=()=>T('d4',Math.round(bt.level*100)+'%'+(bt.charging?' · đang sạc':''));f();bt.onlevelchange=bt.onchargingchange=f}catch{T('d4','Trình duyệt không hỗ trợ')}
+}
+
+$('#q').onkeydown=e=>{if(e.key==='Enter')lookup($('#q').value.trim())};
+$('#ph').onkeydown=e=>{if(e.key==='Enter')phone()};
+initMap();device();lookup();
+</script>
+</body>
+</html>
